@@ -43,6 +43,17 @@ int main(void)
         if(fpkg_resume_gate_rv)
             return 1;
 
+        /* Right after boot the A53 msgbuf ring is still carrying system
+         * initialization traffic, so the install's quiet wait can poll
+         * through all of its rounds and fail the whole install (FPKG
+         * disabled until reboot).  Wait for the console to reach WORKING
+         * first; afterwards the ring has settled and the quiet wait passes
+         * almost immediately.  Falls back to upstream behavior on timeout. */
+        if(fpkg_manager_wait_system_working(60000) != 0)
+            klog_printf("kstuff-ng: fpkg: system state never reached WORKING; installing anyway\n");
+        else
+            klog_printf("kstuff-ng: fpkg: system state WORKING; installing FPKG patch\n");
+
         klog_printf("kstuff-ng: installing FPKG patch (before core)\n");
         int fpkg_install_rv = fpkg_manager_install_initial();
         klog_printf("kstuff-ng: fpkg_manager_install_initial -> %d\n", fpkg_install_rv);

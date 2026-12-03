@@ -868,6 +868,34 @@ static int open_system_state_flag(kernel_event_flag_t *event_flag,
     return 0;
 }
 
+/* Wait until the console reports a state in which FPKG installation is
+ * allowed (WORKING), or until timeout_ms elapses.  Right after boot the
+ * A53 msgbuf ring is still carrying system initialization traffic, so the
+ * transport's quiet wait can poll through all of its MAX_READS rounds and
+ * then fail the whole install.  Waiting for WORKING first means the ring
+ * has settled and the quiet wait passes almost immediately.  Returns 0
+ * when WORKING was observed, -1 on timeout or probe error. */
+int fpkg_manager_wait_system_working(unsigned timeout_ms)
+{
+    kernel_event_flag_t flag;
+    uint64_t pattern = 0;
+    if(open_system_state_flag(&flag, &pattern))
+        return -1;
+    int working = system_state_allows_fpkg(system_state(pattern));
+    unsigned waited_ms = 0;
+    while(!working && waited_ms < timeout_ms)
+    {
+        usleep(200 * 1000);
+        waited_ms += 200;
+        if(sceKernelPollEventFlag(flag, EVENT_FLAG_ALL_BITS,
+                                  EVENT_FLAG_WAITMODE_OR, &pattern) < 0)
+            continue;
+        working = system_state_allows_fpkg(system_state(pattern));
+    }
+    sceKernelCloseEventFlag(flag);
+    return working ? 0 : -1;
+}
+
 static void power_monitor_fail_closed(struct power_monitor_state *monitor,
                                       int reset_after_resume)
 {
