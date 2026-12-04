@@ -329,7 +329,7 @@ static void build_uelf_pml1(uint64_t pml1_virt, uint64_t user_start, uint64_t us
     uint64_t vaddr = user_start;
     for(uint64_t i = 0; vaddr < user_end; i++, vaddr += 4096)
     {
-        if(vaddr >= phys_end)
+        if(phys >= phys_end)
             phys = virt2phys_or_die(vaddr, &phys_end, dmap, cr3);
         copyin(pml1_virt+8*i, &(uint64_t[1]){phys | 7}, 8);
         phys += 4096;
